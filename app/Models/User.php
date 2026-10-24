@@ -13,6 +13,16 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    /** Administrador: todo el panel. Revisor: solo ver, aprobar y rechazar participaciones. */
+    public const ADMIN = 'admin';
+
+    public const REVIEWER = 'reviewer';
+
+    public const ROLES = [
+        self::ADMIN => 'Administrador',
+        self::REVIEWER => 'Revisor',
+    ];
+
     /**
      * The attributes that are mass assignable.
      *
@@ -22,6 +32,8 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'role',
+        'active',
     ];
 
     /**
@@ -44,6 +56,17 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'active' => 'boolean',
         ];
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->role === self::ADMIN;
+    }
+
+    public function roleLabel(): string
+    {
+        return self::ROLES[$this->role] ?? $this->role;
     }
 }

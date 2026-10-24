@@ -7,7 +7,9 @@
 @section('content')
 <div class="page-head">
     <h1>Participaciones</h1>
-    <a class="btn btn-ghost" href="{{ route('admin.entries.export', request()->query()) }}">Exportar a Excel (CSV)</a>
+    @can('admin')
+        <a class="btn btn-ghost" href="{{ route('admin.entries.export', request()->query()) }}">Exportar a Excel (CSV)</a>
+    @endcan
 </div>
 
 <form method="get" class="filters card" role="search">

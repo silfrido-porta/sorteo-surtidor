@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="robots" content="noindex, nofollow">
     <title>Acta del sorteo {{ $draw->code }}</title>
-    <link rel="stylesheet" href="{{ asset('css/admin.css') }}?v=1">
+    <link rel="stylesheet" href="{{ asset('css/admin.css') }}?v=2">
 </head>
 <body class="certificate">
 <div class="no-print certificate-tools">

@@ -3,16 +3,20 @@
 
 Hola {{ \Illuminate\Support\Str::title(mb_strtolower(strtok($entry->full_name, ' '))) }}, recibimos tu participación en **{{ config('sorteo.titulo') }}**.
 
+Ya estás participando, no tenés que hacer nada más.
+
 <x-mail::panel>
-**Código de participación:** {{ $entry->code }}<br>
 **Factura:** {{ $entry->invoice_number }}<br>
 **Estación:** {{ $entry->station->name }}<br>
-**Monto:** {{ $entry->formattedAmount() }}
+**Monto:** {{ $entry->formattedAmount() }}<br>
+**N° de registro:** {{ $entry->code }}
 </x-mail::panel>
 
-Nuestro equipo va a verificar la factura con la foto que subiste. Guardá la factura original: si salís sorteado, te la vamos a pedir para entregarte el premio.
+- **Guardá la factura original.** Si salís sorteado, te la pedimos para entregarte el premio.
+- **Vamos a verificar la factura** con la foto que subiste.
+- **El sorteo es el {{ \App\Support\Promotion::longDate(\App\Support\Promotion::drawDate(), true) }}.** Si ganás, te llamamos al celular que cargaste.
 
-El sorteo se realiza el {{ \App\Support\Promotion::longDate(\App\Support\Promotion::drawDate(), true) }}.
+Si nos escribís por esta factura, mencioná el número de registro y la encontramos más rápido.
 
 ¡Mucha suerte!<br>
 {{ config('sorteo.empresa') }}

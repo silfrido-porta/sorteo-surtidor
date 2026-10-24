@@ -61,6 +61,6 @@
 </div>
 
 @if ($draw)
-    <p class="alert alert-success">Sorteo realizado: <a href="{{ route('admin.draws.show', $draw) }}">{{ $draw->code }}</a>{{ $draw->published ? ' · ganadores publicados' : ' · sin publicar' }}</p>
+    <p class="alert alert-success">Sorteo realizado: @can('admin')<a href="{{ route('admin.draws.show', $draw) }}">{{ $draw->code }}</a>@else{{ $draw->code }}@endcan{{ $draw->published ? ' · ganadores publicados' : ' · sin publicar' }}</p>
 @endif
 @endsection

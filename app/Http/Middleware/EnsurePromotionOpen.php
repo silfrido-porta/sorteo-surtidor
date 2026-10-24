@@ -12,7 +12,7 @@ class EnsurePromotionOpen
     public function handle(Request $request, Closure $next): Response
     {
         if (! Promotion::isOpen()) {
-            return redirect()->route('participate')
+            return redirect()->to(route('home').'#participar')
                 ->with('error', 'La promoción no está abierta en este momento.');
         }
 

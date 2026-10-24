@@ -24,7 +24,7 @@ class AuthController extends Controller
         ]);
         $credentials['email'] = strtolower($credentials['email']);
 
-        if (! Auth::attempt($credentials)) {
+        if (! Auth::attempt($credentials + ['active' => true])) {
             ActivityLog::record('login_failed', null, ['email' => $credentials['email']]);
 
             return back()->onlyInput('email')->withErrors(['email' => 'Correo o contraseña incorrectos.']);

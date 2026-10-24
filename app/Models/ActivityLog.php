@@ -30,6 +30,7 @@ class ActivityLog extends Model
         'draw_unpublished' => 'Ganadores ocultados',
         'draw_voided' => 'Sorteo anulado',
         'station_saved' => 'Estación guardada',
+        'user_saved' => 'Usuario guardado',
     ];
 
     public function user(): BelongsTo

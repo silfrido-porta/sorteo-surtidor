@@ -54,4 +54,13 @@ class Draw extends Model
     {
         return $this->status === self::VALID;
     }
+
+    /** Sorteo vigente con los ganadores ya confirmados (publicados) desde el panel. */
+    public static function published(): ?self
+    {
+        return static::where('status', self::VALID)
+            ->where('published', true)
+            ->with(['winners.entry.station', 'substitutes.entry.station'])
+            ->first();
+    }
 }

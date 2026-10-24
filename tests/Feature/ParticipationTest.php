@@ -48,9 +48,26 @@ class ParticipationTest extends TestCase
 
     public function test_public_pages_load(): void
     {
-        foreach (['/', '/participar', '/bases-y-condiciones', '/privacidad', '/ganadores'] as $url) {
+        foreach (['/', '/bases-y-condiciones', '/privacidad'] as $url) {
             $this->get($url)->assertOk();
         }
+    }
+
+    public function test_form_is_on_the_home_and_old_link_redirects_to_it(): void
+    {
+        $this->get('/')->assertOk()->assertSee('id="form-participar"', false);
+        $this->get('/participar')->assertRedirect(route('home').'#participar');
+    }
+
+    public function test_home_hides_the_form_when_the_promotion_is_closed(): void
+    {
+        config(['sorteo.fin' => now()->subDay()->toDateTimeString()]);
+        $this->get('/')->assertOk()->assertDontSee('id="form-participar"', false)->assertSee('La carga de facturas cerró');
+    }
+
+    public function test_validation_errors_return_to_the_form_section(): void
+    {
+        $this->post('/participar', $this->payload(['amount' => '1']))->assertRedirect(route('home').'#participar');
     }
 
     public function test_security_headers_are_sent(): void
@@ -155,7 +172,7 @@ class ParticipationTest extends TestCase
     public function test_entries_are_blocked_when_the_promotion_is_closed(): void
     {
         config(['sorteo.fin' => now()->subDay()->toDateTimeString()]);
-        $this->post('/participar', $this->payload())->assertRedirect(route('participate'));
+        $this->post('/participar', $this->payload())->assertRedirect(route('home').'#participar');
         $this->assertSame(0, Entry::count());
     }
 
@@ -179,6 +196,6 @@ class ParticipationTest extends TestCase
 
     public function test_thanks_page_requires_a_fresh_submission(): void
     {
-        $this->get(route('thanks'))->assertRedirect(route('participate'));
+        $this->get(route('thanks'))->assertRedirect(route('home').'#participar');
     }
 }

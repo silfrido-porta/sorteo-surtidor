@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\DrawService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -178,12 +179,15 @@ class AdminTest extends TestCase
         Entry::factory()->approved()->create(['full_name' => 'MARÍA GONZÁLEZ', 'document_number' => '3456789']);
         $draw = app(DrawService::class)->perform($this->admin, 1, 0);
 
-        $this->get('/ganadores')->assertDontSee('María G.');
+        // Sorteo hecho pero sin publicar: la home no muestra la sección ni el enlace.
+        $this->get('/')->assertDontSee('María G.')->assertDontSee('id="ganadores"', false)->assertDontSee('#ganadores');
+        $this->get('/ganadores')->assertRedirect('/');
 
         $this->actingAs($this->admin)->patch(route('admin.draws.publish', $draw));
         auth()->logout();
 
-        $this->get('/ganadores')->assertSee('María G.')->assertSee('***.789')->assertDontSee('3456789');
+        $this->get('/')->assertSee('id="ganadores"', false)->assertSee('María G.')->assertSee('***.789')->assertDontSee('3456789');
+        $this->get('/ganadores')->assertRedirect(route('home').'#ganadores');
     }
 
     public function test_certificate_and_pool_download(): void
@@ -205,5 +209,78 @@ class AdminTest extends TestCase
 
         $this->patch(route('admin.stations.update', $station), ['name' => 'Estación Nueva', 'city' => 'Luque'])->assertRedirect();
         $this->assertFalse($station->fresh()->active);
+    }
+
+    public function test_reviewer_can_only_review_entries(): void
+    {
+        $entry = Entry::factory()->create();
+        Storage::disk('local')->put($entry->receipt_path, UploadedFile::fake()->image('x.jpg')->getContent());
+        Entry::factory()->approved()->count(3)->create();
+        $this->actingAs(User::factory()->reviewer()->create(['password' => 'una-clave-segura-123']));
+
+        $this->get('/admin')->assertOk()->assertDontSee(route('admin.draws.index'));
+        $this->get('/admin/participaciones')->assertOk()->assertDontSee('Exportar');
+        $this->get(route('admin.entries.show', $entry))->assertOk();
+        $this->get(route('admin.entries.receipt', $entry))->assertOk();
+        $this->patch(route('admin.entries.approve', $entry))->assertRedirect();
+        $this->assertSame(Entry::APPROVED, $entry->fresh()->status);
+
+        foreach (['/admin/participaciones/exportar', '/admin/sorteo', '/admin/estaciones', '/admin/usuarios', '/admin/actividad'] as $url) {
+            $this->get($url)->assertForbidden();
+        }
+        $this->post(route('admin.draws.store'), ['password' => 'una-clave-segura-123', 'confirm' => 'SORTEAR'])->assertForbidden();
+        $this->post(route('admin.stations.store'), ['name' => 'X'])->assertForbidden();
+        $this->post(route('admin.users.store'), ['name' => 'X', 'email' => 'x@test.com', 'role' => User::ADMIN, 'password' => str_repeat('a', 12)])->assertForbidden();
+        $this->assertSame(0, Draw::count());
+        $this->assertSame(2, User::count());
+    }
+
+    public function test_admin_manages_users(): void
+    {
+        $this->actingAs($this->admin);
+        $this->get('/admin/usuarios')->assertOk()->assertSee('admin@test.com');
+
+        $this->post(route('admin.users.store'), ['name' => 'Ana', 'email' => 'ana@test.com', 'role' => User::REVIEWER, 'password' => 'corta'])
+            ->assertSessionHasErrorsIn('create', 'password');
+        $this->post(route('admin.users.store'), ['name' => 'Ana', 'email' => 'ADMIN@test.com', 'role' => User::REVIEWER, 'password' => 'otra-clave-segura-1'])
+            ->assertSessionHasErrorsIn('create', 'email');
+
+        $this->post(route('admin.users.store'), ['name' => 'Ana', 'email' => 'Ana@Test.com', 'role' => User::REVIEWER, 'password' => 'otra-clave-segura-1'])->assertRedirect();
+        $ana = User::where('email', 'ana@test.com')->firstOrFail();
+        $this->assertSame(User::REVIEWER, $ana->role);
+        $this->assertTrue($ana->active);
+
+        // Sin contraseña nueva, la anterior se mantiene.
+        $this->patch(route('admin.users.update', $ana), ['name' => 'Ana López', 'email' => 'ana@test.com', 'role' => User::ADMIN, 'active' => '1', 'password' => ''])->assertRedirect();
+        $this->assertSame(User::ADMIN, $ana->fresh()->role);
+        $this->assertTrue(Hash::check('otra-clave-segura-1', $ana->fresh()->password));
+
+        $this->patch(route('admin.users.update', $ana), ['name' => 'Ana López', 'email' => 'ana@test.com', 'role' => User::REVIEWER])->assertRedirect();
+        $this->assertFalse($ana->fresh()->active);
+        $this->assertSame(3, ActivityLog::where('action', 'user_saved')->count());
+    }
+
+    public function test_admin_cannot_demote_or_deactivate_themselves(): void
+    {
+        $this->actingAs($this->admin);
+
+        $this->patch(route('admin.users.update', $this->admin), ['name' => 'Yo', 'email' => 'admin@test.com', 'role' => User::REVIEWER, 'active' => '1'])->assertSessionHas('error');
+        $this->patch(route('admin.users.update', $this->admin), ['name' => 'Yo', 'email' => 'admin@test.com', 'role' => User::ADMIN])->assertSessionHas('error');
+
+        $this->assertSame(User::ADMIN, $this->admin->fresh()->role);
+        $this->assertTrue($this->admin->fresh()->active);
+    }
+
+    public function test_deactivated_user_cannot_log_in_and_loses_open_session(): void
+    {
+        $reviewer = User::factory()->reviewer()->create(['email' => 'rev@test.com', 'password' => 'una-clave-segura-123']);
+
+        $this->actingAs($reviewer)->get('/admin')->assertOk();
+        $reviewer->update(['active' => false]);
+        $this->get('/admin')->assertRedirect(route('admin.login'));
+        $this->assertGuest();
+
+        $this->post(route('admin.login.store'), ['email' => 'rev@test.com', 'password' => 'una-clave-segura-123'])->assertSessionHasErrors('email');
+        $this->assertGuest();
     }
 }

@@ -5,9 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreEntryRequest;
 use App\Mail\EntryRegistered;
 use App\Models\Entry;
-use App\Models\Station;
 use App\Services\ReceiptImageProcessor;
-use App\Support\Promotion;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Log;
@@ -19,14 +17,6 @@ use RuntimeException;
 
 class EntryController extends Controller
 {
-    public function create(): View
-    {
-        return view('public.participate', [
-            'stations' => Station::active()->orderBy('name')->get(),
-            'status' => Promotion::status(),
-        ]);
-    }
-
     public function store(StoreEntryRequest $request, ReceiptImageProcessor $images): RedirectResponse
     {
         $data = $request->validated();
@@ -34,7 +24,7 @@ class EntryController extends Controller
         try {
             $receipt = $images->store($request->file('receipt'));
         } catch (RuntimeException) {
-            return back()->withInput()->withErrors(['receipt' => 'No pudimos leer la foto. Probá con otra foto de la factura.']);
+            return redirect()->to(route('home').'#participar')->withInput()->withErrors(['receipt' => 'No pudimos leer la foto. Probá con otra foto de la factura.']);
         }
 
         try {
@@ -59,7 +49,7 @@ class EntryController extends Controller
             // Dos envíos de la misma factura al mismo tiempo: la base de datos frena el segundo.
             Storage::disk('local')->delete($receipt['path']);
 
-            return back()->withInput()->withErrors(['invoice_number' => 'Esta factura ya fue registrada en el sorteo.']);
+            return redirect()->to(route('home').'#participar')->withInput()->withErrors(['invoice_number' => 'Esta factura ya fue registrada en el sorteo.']);
         }
 
         try {
@@ -76,7 +66,7 @@ class EntryController extends Controller
     {
         $code = session('entry_code');
         if (! $code) {
-            return redirect()->route('participate');
+            return redirect()->to(route('home').'#participar');
         }
 
         $entry = Entry::with('station')->where('code', $code)->firstOrFail();

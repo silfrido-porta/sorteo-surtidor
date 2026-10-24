@@ -17,6 +17,10 @@
         <div class="field">
             <label for="password">Contraseña</label>
             <input id="password" name="password" type="password" autocomplete="current-password" required>
+            {{-- Oculto hasta que cargue admin.js, que es el que lo hace funcionar. --}}
+            <label class="show-password" hidden>
+                <input type="checkbox" data-show-password="password"> Mostrar contraseña
+            </label>
         </div>
         <button type="submit" class="btn btn-block">Ingresar</button>
     </form>

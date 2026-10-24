@@ -1,25 +1,28 @@
 @extends('layouts.public')
 
-@php
-    use App\Support\Promotion;
-    $status = Promotion::status();
-@endphp
+@php use App\Support\Promotion; @endphp
 
 @section('content')
-<section class="hero">
+<section class="hero" style="border: 4px solid red;">
     <div class="wrap hero-grid">
         <div>
             <p class="eyebrow">{{ config('sorteo.empresa') }} · Promoción</p>
             <h1>{{ config('sorteo.titulo') }}</h1>
             <p class="lead">Cargá tu factura de {{ Promotion::gs(Promotion::minAmount()) }} o más y participá por una de las {{ config('sorteo.premios') }} {{ config('sorteo.premio') }}.</p>
 
-            @if ($status === 'open')
-                <a class="btn btn-large" href="{{ route('participate') }}">Cargar mi factura</a>
+            @if (session('error'))
+                <p class="notice" role="alert">{{ session('error') }}</p>
+            @endif
+
+            @if ($draw)
+                <a class="btn btn-large" href="#ganadores">Ver los ganadores</a>
+            @elseif ($status === 'open')
+                <a class="btn btn-large" href="#participar">Cargar mi factura</a>
                 <p class="hero-note">Te lleva menos de 2 minutos. Tené a mano tu factura y tu cédula.</p>
             @elseif ($status === 'upcoming')
-                <p class="notice">La promoción empieza el {{ Promotion::longDate(Promotion::starts()) }}.</p>
+                <p class="notice">La promoción empieza el {{ Promotion::longDate(Promotion::starts()) }}. Volvé ese día para cargar tu factura.</p>
             @else
-                <p class="notice">La carga de facturas cerró el {{ Promotion::longDate(Promotion::ends()) }}. <a href="{{ route('winners') }}">Mirá los ganadores</a>.</p>
+                <p class="notice">La carga de facturas cerró el {{ Promotion::longDate(Promotion::ends()) }}. El sorteo es el {{ Promotion::longDate(Promotion::drawDate(), true) }} y los ganadores se publican en esta página.</p>
             @endif
         </div>
         <dl class="key-facts">
@@ -30,6 +33,14 @@
         </dl>
     </div>
 </section>
+
+@if ($draw)
+    @include('public.sections.ganadores')
+@endif
+
+@if ($status === 'open')
+    @include('public.sections.participar')
+@endif
 
 <section id="premios" class="section">
     <div class="wrap">
@@ -100,7 +111,7 @@
         </details>
         <details>
             <summary>¿Cómo sé si mi factura es válida?</summary>
-            <p>Al cargarla recibís un código y un correo de confirmación. Nuestro equipo verifica cada factura con la foto antes del sorteo.</p>
+            <p>Al cargarla recibís un correo de confirmación. Nuestro equipo verifica cada factura con la foto antes del sorteo. No tenés que hacer nada más.</p>
         </details>
         <details>
             <summary>¿Cómo se hace el sorteo?</summary>
@@ -109,3 +120,9 @@
     </div>
 </section>
 @endsection
+
+@if ($status === 'open')
+    @push('scripts')
+    <script src="{{ asset('js/participar.js') }}?v=2" defer></script>
+    @endpush
+@endif

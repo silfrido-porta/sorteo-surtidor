@@ -14,6 +14,12 @@ class StoreEntryRequest extends FormRequest
         return true;
     }
 
+    /** Con errores vuelve a la sección del formulario en la home. */
+    protected function getRedirectUrl(): string
+    {
+        return route('home').'#participar';
+    }
+
     /** Limpia lo que escribe la gente antes de validar: puntos, espacios, guiones. */
     protected function prepareForValidation(): void
     {
